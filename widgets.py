@@ -470,10 +470,11 @@ class Composer(QFrame):
         self.clock.set_hour(task.hour)
         self.dots[task.priority].setChecked(True)
 
-    def set_editing(self, editing):
-        self.dismiss.setVisible(editing)
+    def set_editing(self, editing, *, recovered=False):
+        self.dismiss.setVisible(editing or recovered)
         self.action.icon = "save" if editing else "add"
-        self.action.describe("保存修改" if editing else "添加任务")
+        label = "保存修改" if editing else "添加任务"
+        self.action.describe("另存为新任务" if recovered else label)
         self.action.update()
 
     def eventFilter(self, child, event):

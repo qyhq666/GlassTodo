@@ -36,17 +36,22 @@ def remind(data: Path, now: datetime, send=popup):
     slot = now.strftime("%Y-%m-%d %H:%M")
     marker = data / ".last-reminder"
     try:
-        if marker.read_text(encoding="utf-8").strip() == slot:
-            return False
-    except FileNotFoundError:
-        pass
+        last = marker.read_text(encoding="utf-8").strip()
+    except (FileNotFoundError, UnicodeDecodeError):
+        last = None
+    if last == slot:
+        return False
 
     book = Checklist(data, now.date())
     due = [t for _, t in book.ordered() if not t.done and t.hour == now.hour]
     if not due:
         return False
 
-    title = now.strftime("%H:%M") + (" · 到点提醒" if now.minute == 0 else " · 再次提醒")
+    kind = "到点提醒"
+    if now.minute == 10:
+        # After sleep or a failed notification this may be the first delivery.
+        kind = "再次提醒" if last == now.strftime("%Y-%m-%d %H:00") else "任务提醒"
+    title = f"{now:%H:%M} · {kind}"
     if len(due) == 1:
         body = due[0].text
     else:

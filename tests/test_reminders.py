@@ -75,6 +75,20 @@ class ReminderTests(unittest.TestCase):
         self.send.side_effect = None
         self.assertTrue(self.tick())
 
+    def test_invalid_marker_does_not_disable_reminders(self):
+        self.book.save([Task("开会", hour=18)])
+        (self.data / ".last-reminder").write_bytes(b"\xff")
+        self.assertTrue(self.tick())
+        self.assertFalse(self.tick())
+        self.assertTrue(self.tick(10))
+        self.assertEqual(self.send.call_count, 2)
+
+    def test_missed_hour_uses_neutral_notification_at_ten_past(self):
+        self.book.save([Task("开会", hour=18)])
+        self.assertTrue(self.tick(10))
+        self.assertEqual(self.send.call_args.args, ("18:10 · 任务提醒", "开会"))
+        self.assertFalse(self.tick(10))
+
     @patch.object(Gio, "bus_get_sync")
     def test_desktop_popup_name_and_literal_text(self, connect):
         bus = connect.return_value

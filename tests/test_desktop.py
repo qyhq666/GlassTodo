@@ -126,6 +126,128 @@ class WidgetTests(unittest.TestCase):
             w.navigate(-1)
             self.assertEqual(w.book.items, [Task("今天的任务")])
 
+    def test_first_tab_click_after_midnight_follows_today_only_when_idle(self):
+        w = self.w
+        old = w.today
+        tomorrow = old + timedelta(days=1)
+        with patch("main.date") as clock:
+            clock.today.return_value = tomorrow
+            self.click(w.tabs.buttons["weekly"])
+            w.check_date()
+            self.assertEqual(w.day, tomorrow)
+            self.assertEqual(w.period, Period.containing("weekly", tomorrow))
+            w.composer.clock.set_hour(0)
+            clock.today.return_value += timedelta(days=1)
+            w.check_date()
+            self.assertEqual(w.day, tomorrow)
+            self.assertEqual(w.composer.clock.hour, 0)
+            self.click(w.back)
+            self.assertEqual(w.day, clock.today.return_value)
+            w.load_day(old)
+            clock.today.return_value += timedelta(days=1)
+            self.click(w.tabs.buttons["monthly"])
+            self.assertEqual(w.day, old)
+
+    def test_edit_and_add_drafts_survive_view_and_day_switches(self):
+        w = self.w
+        self.commit_text("原文")
+        pending = Task("待添加", hour=12, priority="绿")
+        edited = Task("修改中", hour=0, priority="红")
+        w.composer.fill(pending)
+        self.click(self.rows()[0].label)
+        w.composer.fill(edited)
+        for mode in ("monthly", "weekly", "daily"):
+            self.click(w.tabs.buttons[mode])
+            self.assertEqual(w.edit_index, 0)
+            self.assertEqual(w.composer.draft(), edited)
+        self.click(w.next)
+        self.assertEqual(w.composer.draft(), Task(""))
+        w.entry.setText("另一天")
+        self.click(w.previous)
+        self.assertEqual(w.composer.draft(), edited)
+        self.click(w.composer.action)
+        self.assertEqual(w.book.items, [edited])
+        self.assertEqual(w.composer.draft(), pending)
+        self.click(w.next)
+        self.assertEqual(w.entry.text(), "另一天")
+
+    def test_clicking_a_row_does_not_discard_unsaved_changes(self):
+        w = self.w
+        self.commit_text("第一项")
+        self.commit_text("第二项")
+        self.click(self.rows()[0].label)
+        w.entry.setText("尚未保存")
+        for row in self.rows():
+            self.click(row.label)
+            self.assertEqual(w.entry.text(), "尚未保存")
+            self.assertEqual(w.edit_index, 0)
+        self.click(w.composer.dismiss)
+        self.click(self.rows()[1].label)
+        self.assertEqual(w.entry.text(), "第二项")
+
+    def test_conflict_preserves_edit_without_overwriting_replaced_task(self):
+        w = self.w
+        self.commit_text("原任务")
+        w.entry.setText("添加草稿")
+        self.click(self.rows()[0].label)
+        changed = Task("我的修改", hour=19, priority="红")
+        w.composer.fill(changed)
+        w.book.path.write_text("- [ ] 外部替换\n")
+        self.click(w.composer.action)
+        self.click(w.toast)
+        self.assertIsNone(w.edit_index)
+        self.assertEqual(w.composer.draft(), changed)
+        self.assertEqual(w.book.items, [Task("外部替换")])
+        self.click(w.tabs.buttons["weekly"])
+        self.click(w.composer.action)
+        self.assertEqual(w.book.items, [Task("外部替换"), changed])
+        self.assertEqual(w.entry.text(), "添加草稿")
+
+    def test_unreadable_file_does_not_erase_draft_or_edit_wrong_item(self):
+        w = self.w
+        self.commit_text("原任务")
+        self.click(self.rows()[0].label)
+        w.entry.setText("恢复后继续")
+        path = w.book.path
+        path.write_bytes(b"\xff")
+        w.load_day(w.day)
+        self.assertFalse(w.composer.isEnabled())
+        self.assertEqual(path.read_bytes(), b"\xff")
+        path.write_text("- [ ] 原任务\n- [ ] 新任务\n")
+        w.load_day(w.day)
+        self.assertEqual(w.edit_index, 0)
+        self.assertEqual(w.entry.text(), "恢复后继续")
+        self.click(w.composer.action)
+        self.assertEqual(w.book.items, [Task("恢复后继续"), Task("新任务")])
+
+    def test_cancel_recovered_edit_restores_pending_addition(self):
+        w = self.w
+        self.commit_text("原任务")
+        pending = Task("添加草稿", hour=8, priority="绿")
+        w.composer.fill(pending)
+        self.click(self.rows()[0].label)
+        w.entry.setText("未保存的修改")
+        w.book.path.unlink()
+        self.click(w.tabs.buttons["monthly"])
+        self.assertTrue(w.composer.dismiss.isVisible())
+        self.assertEqual(w.composer.action.accessibleName(), "另存为新任务")
+        self.click(w.composer.dismiss)
+        self.assertEqual(w.composer.draft(), pending)
+        self.assertFalse(w.toast.isVisible())
+        self.assertFalse(w.book.path.exists())
+
+    def test_unchanged_edit_does_not_resurrect_removed_task(self):
+        w = self.w
+        self.commit_text("原任务")
+        self.click(self.rows()[0].toggle)
+        self.click(self.rows()[0].pin)
+        self.click(self.rows()[0].label)
+        w.book.path.unlink()
+        self.click(w.tabs.buttons["weekly"])
+        self.assertIsNone(w.edit_index)
+        self.assertEqual(w.composer.draft(), Task(""))
+        self.assertFalse(w.composer.dismiss.isVisible())
+
     def test_drag_and_restore(self):
         w = self.w
         initial = w.pos()
@@ -140,6 +262,13 @@ class WidgetTests(unittest.TestCase):
         other = Note(self.data)
         self.addCleanup(other.close)
         self.assertEqual(other.pos(), w.pos())
+
+    def test_invalid_coordinates_fall_back_to_visible_position(self):
+        self.w.settings_file.write_text('{"x": 99999999999999, "y": 10, "position_locked": true}')
+        other = Note(self.data)
+        self.addCleanup(other.close)
+        self.assertTrue(other.position_locked)
+        self.assertEqual(other.pos(), self.w.pos())
 
     def test_drafts_and_cancel(self):
         w = self.w

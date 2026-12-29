@@ -1,5 +1,6 @@
+import os
 import unittest
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -58,8 +59,6 @@ class StorageTests(unittest.TestCase):
         self.assertEqual(book.path.read_text(), original.replace("示例待办", "玻璃代办"))
 
     def test_migration_preserves_originals_and_deduplicates(self):
-        import os
-        from datetime import datetime
         self.book.save([Task("共同"), Task("共同"), Task("日期")])
         original = self.book.path.read_bytes()
         stamp = datetime(2026, 12, 28, 16).timestamp()
@@ -84,6 +83,22 @@ class StorageTests(unittest.TestCase):
             Checklist(self.data, self.day)
         self.assertEqual(self.book.path.read_text(), "外部更新")
         self.assertEqual(self.book.items, [Task("原文")])
+
+    def test_migration_reports_bad_files_and_continues_without_data_loss(self):
+        folder = self.data / "weekly"
+        folder.mkdir()
+        broken = folder / "2026-12-21.md"
+        broken.write_bytes(b"\xff")
+        valid = folder / "2026-12-28.md"
+        valid.write_text("- [ ] 正常条目\n")
+        stamp = datetime(2026, 12, 28, 16).timestamp()
+        os.utime(valid, (stamp, stamp))
+        skipped = []
+        backup = merge_legacy(self.data, on_error=skipped.append)
+        self.assertEqual(skipped, [broken])
+        self.assertEqual(broken.read_bytes(), b"\xff")
+        self.assertEqual((backup / "weekly" / valid.name).read_text(), "- [ ] 正常条目\n")
+        self.assertEqual(Checklist(self.data, self.day).items, [Task("正常条目")])
 
     def test_empty_list_and_invalid_input(self):
         self.book.save([])

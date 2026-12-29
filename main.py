@@ -3,7 +3,7 @@
 import json
 import os
 import sys
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from datetime import date
 from pathlib import Path
 
@@ -42,6 +42,24 @@ def visible_position(point, screen, size):
                   max(area.y(), min(point.y(), area.bottom() + 1 - size.height())))
 
 
+@dataclass(frozen=True)
+class EditorDraft:
+    """Input for one date, including a pending addition while editing a row."""
+    value: Task = Task("")
+    index: int | None = None
+    original: Task | None = None
+    pending_add: Task | None = None
+
+    @property
+    def changed(self):
+        return self.original is not None and self.value != replace(
+            self.original, pinned=False, done=False)
+
+    @property
+    def recovered(self):
+        return self.index is None and self.pending_add is not None
+
+
 class Note(QWidget):
     def __init__(self, data=DATA):
         super().__init__(None, Qt.Window | Qt.FramelessWindowHint)
@@ -77,8 +95,10 @@ class Note(QWidget):
                     self.heights[key] = height
         self.drag_offset = self.resize_start = None
         self.pending_click = None
+        self.book = None
         self.drafts = {}
         self.edit_index = None
+        self.pending_add = None
         self.undo_data = None
         self.surface = None
         self.wallpaper = Wallpaper()
@@ -123,7 +143,7 @@ class Note(QWidget):
         self.back.setFont(font(13, QFont.Medium))
         self.back.setStyleSheet("color: #45678e; padding: 0 5px;")
         self.back.setCursor(Qt.PointingHandCursor)
-        self.back.clicked.connect(lambda: self.load_day(self.today))
+        self.back.clicked.connect(lambda: self.load_day(date.today()))
         self.previous = IconButton("left", "上一天")
         self.next = IconButton("right", "下一天")
         self.position_pin = IconButton("pin", "锁定位置", 28)
@@ -189,33 +209,60 @@ class Note(QWidget):
     def check_date(self):
         now = date.today()
         if now != self.today:
-            following = self.day == self.today
-            self.today = now
-            if following and self.edit_index is None and not self.entry.text():
+            if self.following_today():
                 self.load_day(now)
             else:
+                self.today = now
                 self.update_header()
 
+    def following_today(self):
+        return (self.day == self.today and self.pending_add is None
+                and self.composer.draft() == Task(""))
+
     def go_to(self, mode, day=None):
-        self.today = date.today()
-        self.load_day(day or self.day, mode)
+        # A tab click can precede the first clock tick after midnight.
+        if day is None:
+            day = date.today() if self.following_today() else self.day
+        self.load_day(day, mode)
         self.save_preferences()
 
     def navigate(self, delta):
         self.load_day(self.period.shift_day(self.day, delta))
 
-    def remember_draft(self):
-        if self.edit_index is None:
-            draft = self.composer.draft()
-            if draft != Task(""):
-                self.drafts[self.day] = draft
+    def editor_draft(self):
+        index = self.edit_index
+        original = self.book.items[index] if index is not None else None
+        return EditorDraft(self.composer.draft(), index, original, self.pending_add)
+
+    def restore_draft(self):
+        # Leave saved input alone while a malformed file is being repaired.
+        draft = EditorDraft()
+        if self.book is not None:
+            draft = self.drafts.pop(self.day, draft)
+        index = draft.index
+        if index is not None and (index >= len(self.book.items) or
+                                  self.book.items[index] != draft.original):
+            # The file has no stable row IDs. Never apply an edit to a different task.
+            if draft.changed:
+                draft = replace(draft, index=None, original=None)
+            else:
+                draft = EditorDraft(draft.pending_add or Task(""))
+        self.edit_index = draft.index
+        self.pending_add = draft.pending_add
+        self.composer.fill(draft.value)
+        self.composer.set_editing(draft.index is not None, recovered=draft.recovered)
+        if draft.recovered:
+            self.message("原任务已变化，按回车另存为新任务")
 
     def load_day(self, day, mode=None):
-        self.remember_draft()
+        if self.book is not None:
+            draft = self.editor_draft()
+            if draft != EditorDraft():
+                self.drafts[self.day] = draft
         self.clear_message()
+        self.today = date.today()
         self.day = day
         self.period = Period.containing(mode or self.period.mode, day)
-        self.stop_editing()
         self.update_header()
         try:
             self.book = Checklist(self.data, day)
@@ -223,6 +270,7 @@ class Note(QWidget):
             self.book = None
             self.error_text = str(exc) if type(exc) is ValueError else "无法读取清单，请检查文件"
         self.composer.setEnabled(self.book is not None)
+        self.restore_draft()
         self.render_list(reset=True)
 
     def update_header(self):
@@ -323,7 +371,15 @@ class Note(QWidget):
         self.save(items, reveal=index)
 
     def edit(self, index):
-        self.remember_draft()
+        if self.edit_index == index:
+            self.entry.setFocus()
+            return
+        draft = self.editor_draft()
+        if draft.changed or draft.recovered:
+            self.message("请先保存当前修改，或按 Esc 取消")
+            return
+        if self.pending_add is None:
+            self.pending_add = draft.value
         self.edit_index = index
         self.composer.set_editing(True)
         self.composer.fill(self.book.items[index])
@@ -331,8 +387,11 @@ class Note(QWidget):
         self.entry.selectAll()
 
     def stop_editing(self):
+        if self.pending_add is not None and not self.undo_data:
+            self.clear_message()
         self.edit_index = None
-        self.composer.fill(self.drafts.pop(self.day, Task("")))
+        self.composer.fill(self.pending_add or Task(""))
+        self.pending_add = None
         self.composer.set_editing(False)
 
     def submit(self):
@@ -581,7 +640,9 @@ class Note(QWidget):
         screen = QApplication.primaryScreen()
         geo = screen.availableGeometry()
         pos = QPoint(geo.right()+1 - self.width() - 32, geo.top() + 68)
-        if all(isinstance(prefs.get(k), int) for k in ("x", "y")):
+        # Reject invalid settings before converting Python integers to Qt coordinates.
+        if all(type(prefs.get(k)) is int and abs(prefs[k]) <= QWIDGETSIZE_MAX
+               for k in ("x", "y")):
             saved = QPoint(prefs["x"], prefs["y"])
             found = QApplication.screenAt(saved + self.rect().center())
             if found:
@@ -771,12 +832,15 @@ def main():
         bus.call(QDBusMessage.createMethodCall(service, "/Note", service, "Reveal"), timeout=1500)
         return 0
     (DATA / "daily").mkdir(parents=True, exist_ok=True)
-    merge_legacy(DATA)
+    skipped = []
+    merge_legacy(DATA, on_error=skipped.append)
     window = Note()
     launcher = Launcher(window)
     if bus.isConnected():
         bus.registerObject("/Note", service, launcher, QDBusConnection.ExportAllSlots)
     window.show()
+    if skipped:
+        window.message(f"{len(skipped)} 份旧清单未导入，原文件已保留")
     if app.platformName() == "xcb":
         from desktop import bind_shortcut, watch_desktop
         watch_desktop(window)
