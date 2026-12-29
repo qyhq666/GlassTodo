@@ -1,0 +1,12 @@
+[Unit]
+Description=玻璃代办 · 整点及十分钟后的桌面提醒
+PartOf=graphical-session.target
+
+[Timer]
+OnCalendar=*-*-* *:00,10:00
+AccuracySec=1s
+RandomizedDelaySec=0
+Persistent=false
+
+[Install]
+WantedBy=graphical-session.target

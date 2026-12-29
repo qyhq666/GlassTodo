@@ -1,0 +1,15 @@
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.env
+.env.*
+.idea/
+.vscode/
+*~
+*.tmp
+.writing-*
+
+# Personal tasks, settings, backups and machine-specific launchers.
+/data/
+/glasstodo.desktop
