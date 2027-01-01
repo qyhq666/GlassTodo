@@ -5,12 +5,12 @@
 <h1 align="center">GlassTodo for Linux</h1>
 
 <p align="center">
-  <strong>An offline Linux desktop todo list for GNOME</strong><br>
-  Plan your week on a calendar and keep today’s tasks in a transparent desktop widget.
+  <strong>Offline Markdown todo list for the Linux desktop</strong><br>
+  Pin today’s tasks to your GNOME desktop, plan the week on a calendar and get reminders on the hour.
 </p>
 
 <p align="center">
-  <a href="README.md">简体中文</a> · <strong>English</strong> · <a href="#quick-start">Quick start</a> · <a href="#using-glasstodo">Controls</a> · <a href="#desktop-reminders">Reminders</a> · <a href="#your-data">Your data</a>
+  <a href="README.md">简体中文</a> · <strong>English</strong> · <a href="#quick-start">Quick start</a> · <a href="#using-glasstodo">Controls</a> · <a href="#desktop-reminders">Reminders</a> · <a href="#your-data">Markdown files</a>
 </p>
 
 <p align="center">
@@ -19,14 +19,14 @@
   <img src="docs/monthly.png" width="31%" align="top" alt="Month view with dots under dates that have tasks">
 </p>
 
-**Add a task to next Wednesday on the calendar. When Wednesday comes, check it off in Today.** GlassTodo works like a sticky note on your desktop, with a separate Markdown checklist for each day. The day, week and month views all show the same tasks for the selected date.
+**Schedule a task in Month, review it in Week and check it off in Today.** GlassTodo keeps one checklist per date. Edit a task in any view and the other two reflect the change.
 
-- **Keep the list handy.** Drag it into place, lock its size and position with the title-bar pin, and toggle it with `Ctrl + Alt + G`. You can adjust the background transparency.
+- **Keep tasks in sight.** Drag the transparent desktop widget where you’d put a sticky note. Lock its size and position with the title-bar pin, then press `Ctrl + Alt + G` to hide or show it.
 - **Decide what comes first.** Red, yellow and green mark high, medium and low priorities. Pin an individual task to the top. Completed items move to the bottom.
 - **Get desktop reminders.** Enable notifications for tasks scheduled on the hour. A second reminder arrives ten minutes later if the task is still open.
 - **Work offline.** Each day’s tasks live in a [local Markdown file](#your-data) you can open in a text editor. No account is required.
 
-**The app’s interface is in Simplified Chinese.** The guide below pairs the labels you’ll see with their English meanings.
+**The interface is in Simplified Chinese.** The [controls guide](#using-glasstodo) pairs each label with its English meaning.
 
 ## Quick start
 
@@ -61,7 +61,7 @@ Open another terminal in the project directory and run the following as your des
 ./install.py --reminders
 ```
 
-For the application menu entry alone, run `./install.py`. Search for **玻璃代办** in the menu. Keep the checkout in place because the launcher and user-level systemd service refer to it.
+For the application menu entry alone, run `./install.py`. Search for **玻璃代办** or type `todo` in the GNOME app menu. Keep the checkout in place because the launcher and user-level systemd service refer to it.
 
 ## Using GlassTodo
 
@@ -97,13 +97,15 @@ systemctl --user enable --now glasstodo-reminder.timer
 
 ## Your data
 
-Tasks are stored in plain text at `data/daily/YYYY-MM-DD.md` inside the checkout. The optional Markdown comment records the hour, priority and pin. Unfinished tasks stay on their original date.
+GlassTodo stores each day’s Markdown checklist in `data/daily/YYYY-MM-DD.md` inside the checkout. Unfinished tasks stay on their original date. You can read and edit the files offline with any text editor.
 
 ```markdown
 - [ ] Water the plants
 - [ ] Review the design <!-- 玻璃代办 10:00 红 置顶 -->
 - [x] Morning walk <!-- 玻璃代办 08:00 绿 -->
 ```
+
+The first line is an unscheduled task with the default priority. The second is pinned (`置顶`) and marked high priority (`红`) for 10:00. The last is a completed low-priority task (`绿`). Keep the Chinese text inside the comments intact so GlassTodo can read the metadata.
 
 - Back up the entire `data/` directory outside the checkout before updating or removing it. Git ignores this directory, including settings and local backups.
 - After editing a file manually, choose **··· → 重新加载清单** (Reload list). Use UTF-8 with one Markdown checkbox per line.
