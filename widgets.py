@@ -12,7 +12,10 @@ from tasks import MODES, ROOT, PRIORITIES, Task
 INK = "#22364e"
 ACCENT = "#476990"
 COLORS = {"红": "#e35855", "黄": "#e7aa22", "绿": "#32a675"}
-LEVELS = {"红": "高", "黄": "中", "绿": "低"}
+PRIORITY_LABELS = {"红": ("红色 · 高优先级", "Red · High priority"),
+                   "黄": ("黄色 · 中优先级", "Yellow · Medium priority"),
+                   "绿": ("绿色 · 低优先级", "Green · Low priority")}
+TAB_LABELS = {"daily": "Today", "weekly": "Week", "monthly": "Month"}
 
 
 def font(size, weight=QFont.Normal):
@@ -209,12 +212,17 @@ class Tabs(QFrame):
             button.clicked.connect(lambda checked, m=mode: self.selected.emit(m))
             layout.addWidget(button, 1)
 
-    def select(self, active, items):
+    def select(self, active, items, ui):
         self.buttons[active].setChecked(True)
         for mode, button in self.buttons.items():
-            text = MODES[mode]
+            text = ui(MODES[mode], TAB_LABELS[mode])
             if mode == active and items:
                 text += f"  {sum(t.done for t in items)}/{len(items)}"
+            size = 15
+            button.setFont(font(size, QFont.Medium))
+            while size > 11 and button.fontMetrics().horizontalAdvance(text) > 102:
+                size -= 1
+                button.setFont(font(size, QFont.Medium))
             button.setText(text)
 
 
@@ -255,10 +263,11 @@ class EmptyView(QWidget):
 class TaskText(QAbstractButton):
     flags = Qt.AlignLeft | Qt.AlignVCenter | Qt.TextWrapAnywhere
 
-    def __init__(self, task):
+    def __init__(self, task, ui):
         super().__init__()
+        self.ui = ui
         self.setText(task.text)
-        self.setAccessibleName("编辑任务 " + task.text)
+        self.setAccessibleName(ui("编辑任务 ", "Edit task ") + task.text)
         self.setFocusPolicy(Qt.TabFocus)
         self.done = task.done
         f = font(16)
@@ -267,7 +276,8 @@ class TaskText(QAbstractButton):
         self.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
 
     def set_locked(self, locked):
-        self.setToolTip("单击编辑" if locked else "单击编辑，按住拖动便签")
+        self.setToolTip(self.ui("单击编辑", "Click to edit") if locked else
+                        self.ui("单击编辑，按住拖动便签", "Click to edit or drag to move the note"))
         if locked:
             self.setCursor(Qt.PointingHandCursor)
         else:
@@ -284,16 +294,19 @@ class TaskText(QAbstractButton):
 
 
 class PriorityDot(QAbstractButton):
-    def __init__(self, priority, selectable=True):
+    def __init__(self, priority, ui, selectable=True):
         super().__init__()
         self.priority = priority
         self.setFixedSize(23 if selectable else 14, 32)
-        self.setToolTip(f"{priority}色 · {LEVELS[priority]}优先级")
-        self.setAccessibleName(self.toolTip())
+        self.set_language(ui)
         self.setCheckable(selectable)
         self.setAutoExclusive(selectable)
         self.setFocusPolicy(Qt.TabFocus if selectable else Qt.NoFocus)
         self.setCursor(Qt.PointingHandCursor)
+
+    def set_language(self, ui):
+        self.setToolTip(ui(*PRIORITY_LABELS[self.priority]))
+        self.setAccessibleName(self.toolTip())
 
     def paintEvent(self, event):
         p = QPainter(self)
@@ -313,8 +326,9 @@ class PriorityDot(QAbstractButton):
 class HourButton(QAbstractButton):
     picked = pyqtSignal()
 
-    def __init__(self):
+    def __init__(self, ui):
         super().__init__()
+        self.ui = ui
         self.setFixedSize(66, 32)
         self.setCursor(Qt.PointingHandCursor)
         self.setFocusPolicy(Qt.TabFocus)
@@ -324,9 +338,12 @@ class HourButton(QAbstractButton):
 
     def set_hour(self, hour):
         self.hour = hour
-        self.setText("时间" if hour is None else f"{hour:02d}:00")
-        self.setToolTip(("选择整点时间" if hour is None else self.text() + " · 点击修改")
-                        + "\n到点弹窗，10 分钟后仍未完成会再提醒一次")
+        ui = self.ui
+        self.setText(ui("时间", "Time") if hour is None else f"{hour:02d}:00")
+        hint = (ui("选择整点时间", "Choose an hour") if hour is None else
+                self.text() + ui(" · 点击修改", " · Click to change"))
+        self.setToolTip(hint + "\n" + ui("到点弹窗，10 分钟后仍未完成会再提醒一次",
+                                         "Remind me then and again in 10 minutes if unfinished"))
         self.setAccessibleName(self.toolTip())
         self.update()
 
@@ -349,7 +366,7 @@ class HourButton(QAbstractButton):
         grid = QGridLayout(widget)
         grid.setContentsMargins(6, 4, 6, 6)
         grid.setSpacing(2)
-        title = QLabel("选择时间")
+        title = QLabel(self.ui("选择时间", "Choose a time"))
         title.setFont(font(14, QFont.Medium))
         grid.addWidget(title, 0, 0, 1, 4)
         def select(hour):
@@ -357,7 +374,7 @@ class HourButton(QAbstractButton):
             menu.close()
             self.picked.emit()
         for h in [None, *range(24)]:
-            button = QPushButton("不设时间" if h is None else f"{h:02d}:00")
+            button = QPushButton(self.ui("不设时间", "No time") if h is None else f"{h:02d}:00")
             button.setFixedSize(100 if h is None else 50, 30)
             button.setCheckable(True)
             button.setChecked(h == self.hour)
@@ -379,20 +396,22 @@ class HourButton(QAbstractButton):
 
 
 class Row(QWidget):
-    def __init__(self, task):
+    def __init__(self, task, ui):
         super().__init__()
         self.setAttribute(Qt.WA_Hover)
         layout = QHBoxLayout(self)
         layout.setContentsMargins(0, 0, 2, 0)
         layout.setSpacing(3)
         self.toggle = IconButton("done" if task.done else "check",
-                                 "标为未完成" if task.done else "标为完成", 36)
-        self.label = TaskText(task)
-        self.dot = PriorityDot(task.priority, selectable=False)
+                                 ui("标为未完成", "Mark incomplete") if task.done else
+                                 ui("标为完成", "Mark complete"), 36)
+        self.label = TaskText(task, ui)
+        self.dot = PriorityDot(task.priority, ui, selectable=False)
         self.dot.clicked.connect(self.label.click)
         self.pin = IconButton("pinned" if task.pinned else "pin",
-                              "取消任务置顶" if task.pinned else "置顶任务", 27)
-        self.trash = IconButton("trash", "删除任务", 27)
+                              ui("取消任务置顶", "Unpin task") if task.pinned else
+                              ui("置顶任务", "Pin task"), 27)
+        self.trash = IconButton("trash", ui("删除任务", "Delete task"), 27)
         layout.addWidget(self.toggle)
         layout.addWidget(self.dot)
         layout.addSpacing(3)
@@ -401,7 +420,8 @@ class Row(QWidget):
         self.time.setFont(font(13, QFont.Medium))
         self.time.setStyleSheet("color: #385775; background: rgba(245,250,255,0.46); border-radius: 8px;")
         self.time.setFixedSize(51, 24)
-        self.time.setToolTip("修改时间")
+        self.time.setToolTip(ui("修改时间", "Change time"))
+        self.time.setAccessibleName(self.time.toolTip())
         self.time.setCursor(Qt.PointingHandCursor)
         if task.hour is not None:
             self.time.setText(f"{task.hour:02d}:00")
@@ -427,7 +447,7 @@ class Composer(QFrame):
     submit = pyqtSignal()
     cancel = pyqtSignal()
 
-    def __init__(self):
+    def __init__(self, ui):
         super().__init__()
         self.setObjectName("composer")
         self.setFixedHeight(52)
@@ -436,23 +456,22 @@ class Composer(QFrame):
         layout.setContentsMargins(13, 0, 7, 0)
         self.entry = QLineEdit()
         self.entry.setFont(font(16))
-        self.entry.setAccessibleName("任务内容")
         palette = self.entry.palette()
         palette.setColor(palette.PlaceholderText, QColor("#5c718b"))
         self.entry.setPalette(palette)
         self.entry.installEventFilter(self)
         self.entry.returnPressed.connect(self.submit)
-        self.dismiss = IconButton("cancel", "取消编辑")
+        self.dismiss = IconButton("cancel", "")
         self.dismiss.clicked.connect(self.cancel)
-        self.action = IconButton("add", "添加任务", 36)
+        self.action = IconButton("add", "", 36)
         self.action.clicked.connect(self.submit)
         layout.addWidget(self.entry, 1)
-        self.clock = HourButton()
+        self.clock = HourButton(ui)
         self.clock.picked.connect(self.entry.setFocus)
         layout.addWidget(self.clock)
         self.dots = {}
         for priority in PRIORITIES:
-            dot = PriorityDot(priority)
+            dot = PriorityDot(priority, ui)
             dot.clicked.connect(lambda checked: self.entry.setFocus())
             self.dots[priority] = dot
             layout.addWidget(dot)
@@ -460,6 +479,16 @@ class Composer(QFrame):
         layout.addSpacing(4)
         layout.addWidget(self.dismiss)
         layout.addWidget(self.action)
+        self.set_language(ui)
+
+    def set_language(self, ui):
+        self.ui = ui
+        self.entry.setAccessibleName(ui("任务内容", "Task description"))
+        self.dismiss.describe(ui("取消编辑", "Cancel edit"))
+        self.clock.ui = ui
+        self.clock.set_hour(self.clock.hour)
+        for dot in self.dots.values():
+            dot.set_language(ui)
 
     def draft(self):
         priority = next(key for key, dot in self.dots.items() if dot.isChecked())
@@ -473,8 +502,8 @@ class Composer(QFrame):
     def set_editing(self, editing, *, recovered=False):
         self.dismiss.setVisible(editing or recovered)
         self.action.icon = "save" if editing else "add"
-        label = "保存修改" if editing else "添加任务"
-        self.action.describe("另存为新任务" if recovered else label)
+        label = self.ui("保存修改", "Save changes") if editing else self.ui("添加任务", "Add task")
+        self.action.describe(self.ui("另存为新任务", "Save as new task") if recovered else label)
         self.action.update()
 
     def eventFilter(self, child, event):

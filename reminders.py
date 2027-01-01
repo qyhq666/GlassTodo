@@ -5,13 +5,14 @@ from pathlib import Path
 
 from gi.repository import Gio, GLib
 
-from tasks import APP_NAME, DATA, ROOT, Checklist, atomic_write
+from i18n import Language, read_preferences
+from tasks import DATA, ROOT, Checklist, atomic_write
 
 NOTIFICATIONS = "org.freedesktop.Notifications"
 NOTIFICATION_PATH = "/org/freedesktop/Notifications"
 
 
-def popup(title, body):
+def popup(title, body, *, app_name=None):
     # The body accepts Pango markup on GNOME. Show task text literally.
     hints = {
         "desktop-entry": GLib.Variant("s", "glasstodo"),
@@ -19,7 +20,8 @@ def popup(title, body):
     }
     arguments = GLib.Variant(
         "(susssasa{sv}i)",
-        (APP_NAME, 0, str(ROOT / "icon.svg"), title, escape(body, quote=False), [], hints, -1),
+        (app_name or Language().app_name, 0, str(ROOT / "icon.svg"), title,
+         escape(body, quote=False), [], hints, -1),
     )
     bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
     reply = bus.call_sync(
@@ -29,7 +31,7 @@ def popup(title, body):
     return reply.unpack()[0]
 
 
-def remind(data: Path, now: datetime, send=popup):
+def remind(data: Path, now: datetime, send=None):
     """Read today's saved state afresh on both runs, regardless of the UI's date."""
     if now.minute not in (0, 10):
         return False
@@ -47,17 +49,22 @@ def remind(data: Path, now: datetime, send=popup):
     if not due:
         return False
 
-    kind = "到点提醒"
+    ui = Language(read_preferences(data / "settings.json").get("language"))
+    kind = ui("到点提醒", "Task due")
     if now.minute == 10:
         # After sleep or a failed notification this may be the first delivery.
-        kind = "再次提醒" if last == now.strftime("%Y-%m-%d %H:00") else "任务提醒"
+        kind = (ui("再次提醒", "Follow-up reminder") if last == now.strftime("%Y-%m-%d %H:00")
+                else ui("任务提醒", "Task reminder"))
     title = f"{now:%H:%M} · {kind}"
     if len(due) == 1:
         body = due[0].text
     else:
-        title += f"（{len(due)} 项）"
+        title += ui(f"（{len(due)} 项）", f" ({len(due)} tasks)")
         body = "\n".join(f"• {task.text}" for task in due)
-    send(title, body)
+    if send is None:
+        popup(title, body, app_name=ui.app_name)
+    else:
+        send(title, body)
     # Record only the time, never a copy of the user's task text.
     atomic_write(marker, (slot + "\n").encode())
     return True

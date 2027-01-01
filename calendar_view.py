@@ -25,16 +25,16 @@ class DayButton(QAbstractButton):
         self.setCursor(Qt.PointingHandCursor)
         self.setFocusPolicy(Qt.TabFocus)
 
-    def configure(self, day, today, selected, period, has_tasks):
+    def configure(self, day, today, selected, period, has_tasks, ui):
         self.day = day
         self.today = day == today
         self.selected = day == selected
         self.outside = period.mode == "monthly" and day.month != period.start.month
         self.has_tasks = has_tasks
-        title = f"{day.year}年{day.month}月{day.day}日"
+        title = ui.date(day, year=True)
         self.setText(str(day.day))
-        self.setAccessibleName(title + ("，今天" if self.today else ""))
-        self.setToolTip(f"查看 {title} 的任务")
+        self.setAccessibleName(title + (ui("，今天", ", today") if self.today else ""))
+        self.setToolTip(ui(f"查看 {title} 的任务", f"View tasks for {title}"))
         self.setFont(font(16 if period.mode == "weekly" else 14,
                           QFont.Bold if self.today or self.selected else QFont.Medium))
         self.update()
@@ -83,15 +83,19 @@ class CalendarView(QWidget):
         self.grid.setContentsMargins(2, 2, 2, 16)
         self.grid.setSpacing(0)
         self.days = []
-        for col, name in enumerate("一二三四五六日"):
-            label = QLabel("周" + name, alignment=Qt.AlignCenter)
+        self.weekdays = []
+        for col in range(7):
+            label = QLabel(alignment=Qt.AlignCenter)
+            self.weekdays.append(label)
             label.setFixedHeight(24)
             label.setFont(font(13))
             label.setStyleSheet("color: #465e7a;")
             self.grid.setColumnStretch(col, 1)
             self.grid.addWidget(label, 0, col)
 
-    def show_period(self, period, today, selected):
+    def show_period(self, period, today, selected, ui):
+        for i, label in enumerate(self.weekdays):
+            label.setText(ui.weekday(i, short=True))
         dates = dates_for(period)
         self.setVisible(bool(dates))
         if not dates:
@@ -112,7 +116,7 @@ class CalendarView(QWidget):
                 except OSError:
                     has_tasks = False
                 cell.setFixedHeight(row_height)
-                cell.configure(day, today, selected, period, has_tasks)
+                cell.configure(day, today, selected, period, has_tasks, ui)
         height = 42 + len(dates)//7 * row_height
         self.setFixedHeight(height)
         return height

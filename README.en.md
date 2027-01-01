@@ -14,9 +14,9 @@
 </p>
 
 <p align="center">
-  <img src="docs/daily.png" width="31%" align="top" alt="Daily list with a pinned task, priority dots and a completed task">
-  <img src="docs/weekly.png" width="31%" align="top" alt="Week view with Wednesday selected">
-  <img src="docs/monthly.png" width="31%" align="top" alt="Month view with dots under dates that have tasks">
+  <img src="docs/daily-en.png" width="31%" align="top" alt="Daily list with a pinned task, priority dots and a completed task">
+  <img src="docs/weekly-en.png" width="31%" align="top" alt="Week view with Wednesday selected">
+  <img src="docs/monthly-en.png" width="31%" align="top" alt="Month view with dots under dates that have tasks">
 </p>
 
 **Schedule a task in Month, review it in Week and check it off in Today.** GlassTodo keeps one checklist per date. Edit a task in any view and the other two reflect the change.
@@ -26,7 +26,7 @@
 - **Get desktop reminders.** Enable notifications for tasks scheduled on the hour. A second reminder arrives ten minutes later if the task is still open.
 - **Work offline.** Each day’s tasks live in a [local Markdown file](#your-data) you can open in a text editor. No account is required.
 
-**The interface is in Simplified Chinese.** The [controls guide](#using-glasstodo) pairs each label with its English meaning.
+**Switch languages** in **··· → Language / 语言**, or right-click the title bar. Choose **System default**, **简体中文** or **English**. GlassTodo follows your system language preferences by default and falls back to English. Your choice applies immediately, persists across restarts and also controls desktop reminders. Task text and Markdown files stay unchanged.
 
 ## Quick start
 
@@ -51,7 +51,7 @@ cd GlassTodo-Linux
 
 If you downloaded a ZIP, extract it and run `chmod +x run.sh install.py` in the project directory before starting the app.
 
-**Try all three views.** In **今日** (Today), type “Water the plants” in the bottom field and press **Enter**. Switch to **本周** (Week) and check it off. Open **本月** (Month) on the same date and you’ll see the completed task at the bottom. Running `./run.sh` again brings the existing window back.
+**Try all three views.** In **Today**, type “Water the plants” in the bottom field and press **Enter**. Switch to **Week** and check it off. Open **Month** on the same date and you’ll see the completed task at the bottom. Running `./run.sh` again brings the existing window back.
 
 ### 3. Add a launcher and reminders (optional)
 
@@ -61,20 +61,20 @@ Open another terminal in the project directory and run the following as your des
 ./install.py --reminders
 ```
 
-For the application menu entry alone, run `./install.py`. Search for **玻璃代办** or type `todo` in the GNOME app menu. Keep the checkout in place because the launcher and user-level systemd service refer to it.
+For the application menu entry alone, run `./install.py`. Run it again after upgrading to refresh an older launcher. The GNOME app menu uses your desktop language, so look for **GlassTodo** or **玻璃代办**, or search for `todo`. Keep the checkout in place because the launcher and user-level systemd service refer to it.
 
 ## Using GlassTodo
 
 | What you want to do | How to do it |
 | --- | --- |
-| Pick a day | Choose **今日** (Today), **本周** (Week) or **本月** (Month). Switching views keeps the selected date. A dot marks a day with tasks. **回到今天** returns to today. |
-| Schedule a task | Click **时间** (Time) and pick a whole hour, or choose **不设时间** for no reminder. Press Enter or click **+** to save. |
+| Pick a day | Choose **Today**, **Week** or **Month**. Switching views keeps the selected date. A dot marks a day with tasks. Click **Today** next to the date to return to the current day. |
+| Schedule a task | Click **Time** and pick a whole hour, or choose **No time** for no reminder. Press Enter or click **+** to save. |
 | Prioritize | Red means high, yellow is the default and green means low. Pin a task to move it above other unfinished tasks. Within a priority, scheduled tasks appear first in time order. |
 | Finish or edit | Click a circle to move a completed task to the bottom. Click the text to edit, then press Enter to save or Esc to cancel. |
-| Undo a deletion | Click **撤销** (Undo) within five seconds of deleting a task. |
+| Undo a deletion | Click **Undo** within five seconds of deleting a task. |
 | Show or hide | Press **Ctrl + Alt + G**. If it is taken, the app tries **Ctrl + Alt + Y**. Right-click the title bar to check the active shortcut. |
 | Position the widget | Drag the title bar to move the note or drag the top and bottom edges to resize it. The title-bar pin locks the position and size across views. Scroll to see more. |
-| Keep it above windows | Right-click the title bar and choose **置于顶层** (Always on top). **背景透明度** adjusts background transparency. |
+| Keep it above windows | Right-click the title bar and choose **Always on top**. Adjust **Background transparency** in the same menu. |
 
 Drafts stay in memory by date while the app is running. Save them before quitting. If another program changes a task you are editing, reload when prompted. You can save a conflicting edit as a new task or press Esc to discard it.
 
@@ -82,7 +82,7 @@ Drafts stay in memory by date while the app is running. Save them before quittin
 
 A task set for 14:00 triggers a desktop notification at 14:00 and one more at 14:10 if it is still unfinished. The second check also runs if you missed the first. Completed, deleted and unscheduled tasks are skipped.
 
-Once enabled, the timer runs even when you close the widget. You must be logged in and the computer must be awake. If notifications are missing, try **··· → 预览桌面提醒** (Preview notification), check Do Not Disturb and inspect the timer.
+Once enabled, the timer runs even when you close the widget. You must be logged in and the computer must be awake. If notifications are missing, try **··· → Preview desktop reminder**, check Do Not Disturb and inspect the timer.
 
 ```bash
 # Check the next run
@@ -108,7 +108,7 @@ GlassTodo stores each day’s Markdown checklist in `data/daily/YYYY-MM-DD.md` i
 The first line is an unscheduled task with the default priority. The second is pinned (`置顶`) and marked high priority (`红`) for 10:00. The last is a completed low-priority task (`绿`). Keep the Chinese text inside the comments intact so GlassTodo can read the metadata.
 
 - Back up the entire `data/` directory outside the checkout before updating or removing it. Git ignores this directory, including settings and local backups.
-- After editing a file manually, choose **··· → 重新加载清单** (Reload list). Use UTF-8 with one Markdown checkbox per line.
+- After editing a file manually, choose **··· → Reload tasks**. Use UTF-8 with one Markdown checkbox per line.
 - The widget reads the GNOME wallpaper locally to render its glass effect. If it cannot read the image, it uses a translucent background.
 
 ## Updating and testing

@@ -103,6 +103,7 @@ def bind_shortcut(note):
         if lib.keybinder_bind(key, pressed, None):
             note.shortcut = "Ctrl+Alt+" + letter.upper()
             QApplication.instance().aboutToQuit.connect(lambda: lib.keybinder_unbind(key, pressed))
-            print("已注册显隐快捷键 " + note.shortcut, flush=True)
+            print(note.ui("已注册显隐快捷键 ", "Show/hide shortcut registered: ") + note.shortcut,
+                  flush=True)
             return
-    note.message("快捷键被占用，可从应用菜单唤回")
+    note.message("快捷键被占用，可从应用菜单唤回", "Shortcut busy. Open from the app menu")

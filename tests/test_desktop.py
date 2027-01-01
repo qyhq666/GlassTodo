@@ -24,6 +24,9 @@ class WidgetTests(unittest.TestCase):
         cls.app.setStyleSheet(STYLE)
 
     def setUp(self):
+        locale = patch("i18n.system_language", return_value="zh")
+        locale.start()
+        self.addCleanup(locale.stop)
         temp = TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.data = Path(temp.name)

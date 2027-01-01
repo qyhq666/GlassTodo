@@ -7,6 +7,7 @@ from pathlib import Path
 
 from gi.repository import GLib
 
+from i18n import Language
 from tasks import APP_NAME, ROOT, atomic_write
 
 DESKTOP_FILE = ROOT / "glasstodo.desktop"
@@ -17,7 +18,9 @@ def quoted_path(path, *, systemd=False):
     """Quote one argument for the desktop Exec or systemd ExecStart syntax."""
     value = str(path)
     if any(ch in value for ch in "\r\n\t"):
-        raise ValueError("请将项目放在不含换行符和制表符的目录中")
+        ui = Language()
+        raise ValueError(ui("请将项目放在不含换行符和制表符的目录中",
+                            "Choose a folder without tabs or line breaks"))
     value = value.replace("\\", "\\\\").replace('"', '\\"').replace("%", "%%")
     if systemd:
         value = value.replace("$", "$$")
@@ -31,9 +34,9 @@ def write_launcher(root=ROOT):
     entry = GLib.KeyFile()
     for key, value in {
         "Type": "Application",
-        "Name": APP_NAME,
-        "GenericName": "桌面待办清单",
-        "Comment": "在桌面管理日历和任务，接收到点提醒",
+        "Name": "GlassTodo",
+        "GenericName": "Desktop todo list",
+        "Comment": "Plan tasks on your desktop and get reminders",
         "Exec": quoted_path(root / "run.sh"),
         "Icon": str(root / "icon.svg"),
         "Terminal": "false",
@@ -43,6 +46,9 @@ def write_launcher(root=ROOT):
         "Keywords": "todo;task;glass;代办;待办;任务;桌面;便签;清单;",
     }.items():
         entry.set_string("Desktop Entry", key, value)
+    for key, label in {"Name": APP_NAME, "GenericName": "桌面待办清单",
+                       "Comment": "在桌面管理日历和任务，接收到点提醒"}.items():
+        entry.set_locale_string("Desktop Entry", key, "zh", label)
     launcher = root / DESKTOP_FILE.name
     atomic_write(launcher, entry.to_data()[0].encode())
     launcher.chmod(0o755)
@@ -56,7 +62,9 @@ def install_menu(applications):
         write_launcher()
         return
     if link.exists() or link.is_symlink():
-        raise FileExistsError(f"已有其他启动项，请先检查 {link}")
+        ui = Language()
+        raise FileExistsError(ui(f"已有其他启动项，请先检查 {link}",
+                                 f"Another launcher already exists at {link}"))
     link.symlink_to(write_launcher())
 
 
@@ -67,7 +75,9 @@ def install_reminders(units, root=ROOT):
     files = {units / "glasstodo-reminder.service": service, units / TIMER: timer}
     for path in files:
         if path.is_symlink() or (path.exists() and not path.read_text().startswith("# GlassTodo\n")):
-            raise FileExistsError(f"已有其他服务配置，请先检查 {path}")
+            ui = Language()
+            raise FileExistsError(ui(f"已有其他服务配置，请先检查 {path}",
+                                     f"Another service configuration exists at {path}"))
     for path, content in files.items():
         atomic_write(path, ("# GlassTodo\n" + content).encode())
     subprocess.run(["systemctl", "--user", "daemon-reload"], check=True)
@@ -75,16 +85,19 @@ def install_reminders(units, root=ROOT):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=f"将{APP_NAME}添加到当前用户的应用菜单")
-    parser.add_argument("--reminders", action="store_true", help="同时启用整点和 10 分钟后的桌面提醒")
+    ui = Language()
+    parser = argparse.ArgumentParser(description=ui(f"将{APP_NAME}添加到当前用户的应用菜单",
+                                                   "Add GlassTodo to the application menu"))
+    parser.add_argument("--reminders", action="store_true",
+                        help=ui("同时启用整点和 10 分钟后的桌面提醒", "Enable desktop reminders and follow-ups"))
     args = parser.parse_args()
     data = Path(os.getenv("XDG_DATA_HOME") or Path.home() / ".local/share")
     config = Path(os.getenv("XDG_CONFIG_HOME") or Path.home() / ".config")
     install_menu(data / "applications")
-    print(f"已安装{APP_NAME}菜单入口")
+    print(ui(f"已安装{APP_NAME}菜单入口", "Installed the GlassTodo launcher"))
     if args.reminders:
         install_reminders(config / "systemd/user")
-        print("已启用桌面提醒")
+        print(ui("已启用桌面提醒", "Desktop reminders enabled"))
 
 
 if __name__ == "__main__":

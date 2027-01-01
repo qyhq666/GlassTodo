@@ -14,6 +14,9 @@ from tasks import APP_NAME, ROOT, Checklist, Task
 
 class ReminderTests(unittest.TestCase):
     def setUp(self):
+        locale = patch("i18n.system_language", return_value="zh")
+        locale.start()
+        self.addCleanup(locale.stop)
         tmp = TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.data = Path(tmp.name)
@@ -104,7 +107,8 @@ class ReminderTests(unittest.TestCase):
         root.mkdir()
         (root / "run.sh").symlink_to(ROOT / "run.sh")
         desktop = Gio.DesktopAppInfo.new_from_filename(str(write_launcher(root)))
-        self.assertEqual(desktop.get_display_name(), APP_NAME)
+        self.assertEqual(desktop.get_string("Name"), "GlassTodo")
+        self.assertIn("Name[zh]=" + APP_NAME, (root / "glasstodo.desktop").read_text())
         self.assertEqual(GLib.shell_parse_argv(desktop.get_commandline())[1], [str(root / "run.sh")])
 
     @patch("install.subprocess.run")

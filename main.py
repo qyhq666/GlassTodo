@@ -15,6 +15,7 @@ from PyQt5.QtWidgets import (QWIDGETSIZE_MAX, QApplication, QHBoxLayout, QLabel,
 
 from calendar_view import CalendarView
 from glass import Wallpaper, panel
+from i18n import Language, read_preferences
 from install import DESKTOP_FILE, write_launcher
 from migration import merge_legacy
 from tasks import APP_NAME, DATA, MODES, ROOT, Checklist, Period, Task, atomic_write
@@ -24,16 +25,6 @@ WIDTH = 432
 MIN_HEIGHT = 314
 DEFAULT_HEIGHTS = {"daily": 464, "weekly": 522, "monthly": 634}
 AUTOSTART = Path(os.getenv("XDG_CONFIG_HOME", Path.home() / ".config")) / "autostart" / DESKTOP_FILE.name
-
-
-def read_preferences(path):
-    try:
-        settings = json.loads(path.read_text())
-        if isinstance(settings, dict):
-            return settings
-    except (OSError, ValueError):
-        pass
-    return {}
 
 
 def visible_position(point, screen, size):
@@ -63,7 +54,6 @@ class EditorDraft:
 class Note(QWidget):
     def __init__(self, data=DATA):
         super().__init__(None, Qt.Window | Qt.FramelessWindowHint)
-        self.setWindowTitle(APP_NAME)
         self.setAttribute(Qt.WA_TranslucentBackground)
         self.setAttribute(Qt.WA_ShowWithoutActivating)
         self.setFixedWidth(WIDTH)
@@ -71,6 +61,8 @@ class Note(QWidget):
         self.data = data
         self.settings_file = data / "settings.json"
         prefs = read_preferences(self.settings_file)
+        self.ui = Language(prefs.get("language"))
+        self.setWindowTitle(self.ui.app_name)
         self.pinned = prefs.get("pinned") is True
         self.position_locked = prefs.get("position_locked") is True
         locked_height = prefs.get("locked_height") if self.position_locked else None
@@ -144,12 +136,12 @@ class Note(QWidget):
         self.back.setStyleSheet("color: #45678e; padding: 0 5px;")
         self.back.setCursor(Qt.PointingHandCursor)
         self.back.clicked.connect(lambda: self.load_day(date.today()))
-        self.previous = IconButton("left", "上一天")
-        self.next = IconButton("right", "下一天")
-        self.position_pin = IconButton("pin", "锁定位置", 28)
+        self.previous = IconButton("left", "")
+        self.next = IconButton("right", "")
+        self.position_pin = IconButton("pin", "", 28)
         self.position_pin.setCheckable(True)
         self.position_pin.clicked.connect(self.set_position_locked)
-        self.more = IconButton("menu", "更多选项")
+        self.more = IconButton("menu", self.ui("更多选项", "More options"))
         self.previous.clicked.connect(lambda: self.navigate(-1))
         self.next.clicked.connect(lambda: self.navigate(1))
         self.more.clicked.connect(lambda: self.show_menu())
@@ -188,7 +180,7 @@ class Note(QWidget):
         self.scroll.setWidget(content)
         content.setAutoFillBackground(False)
         layout.addSpacing(12)
-        self.composer = Composer()
+        self.composer = Composer(self.ui)
         self.entry = self.composer.entry
         self.composer.submit.connect(self.submit)
         self.composer.cancel.connect(self.stop_editing)
@@ -252,7 +244,7 @@ class Note(QWidget):
         self.composer.fill(draft.value)
         self.composer.set_editing(draft.index is not None, recovered=draft.recovered)
         if draft.recovered:
-            self.message("原任务已变化，按回车另存为新任务")
+            self.message("原任务已变化，按回车另存为新任务", "Task changed. Press Enter to save a copy")
 
     def load_day(self, day, mode=None):
         if self.book is not None:
@@ -268,18 +260,21 @@ class Note(QWidget):
             self.book = Checklist(self.data, day)
         except (OSError, ValueError) as exc:
             self.book = None
-            self.error_text = str(exc) if type(exc) is ValueError else "无法读取清单，请检查文件"
+            self.error_text = ((str(exc), "Check the Markdown checklist format")
+                               if type(exc) is ValueError else
+                               ("无法读取清单，请检查文件", "Unable to read the task file"))
         self.composer.setEnabled(self.book is not None)
         self.restore_draft()
         self.render_list(reset=True)
 
     def update_header(self):
         mode = self.period.mode
-        calendar_height = self.calendar.show_period(self.period, self.today, self.day)
+        ui = self.ui
+        calendar_height = self.calendar.show_period(self.period, self.today, self.day, ui)
         self.content_minimum = MIN_HEIGHT + calendar_height
         self.fit_to_screen()
         is_now = self.day == self.today
-        title = self.period.heading(self.today)
+        title = ui.heading(self.period, self.today)
         size = 23 if len(title) < 10 else (21 if is_now else 17)
         self.title.setFont(font(size, QFont.Bold))
         available = 205 if is_now else 145
@@ -287,20 +282,24 @@ class Note(QWidget):
             size -= 1
             self.title.setFont(font(size, QFont.Bold))
         self.title.setText(title)
-        self.subtitle.setText("星期" + "一二三四五六日"[self.day.weekday()])
+        self.subtitle.setText(ui.weekday(self.day.weekday()))
         self.subtitle.setVisible(is_now and mode == "daily")
-        self.back.setText("回到今天")
+        self.back.setText(ui("回到今天", "Today"))
+        self.back.setToolTip(ui("回到今天", "Back to today"))
         self.back.setVisible(not is_now)
-        unit = {"daily": "一天", "weekly": "一周", "monthly": "个月"}[mode]
-        self.previous.describe("上" + unit)
-        self.next.describe("下" + unit)
-        self.entry.setPlaceholderText(f"添加{self.day.day}日任务…" if not is_now else "添加今日任务…")
-        desc = "今天" if is_now else f"{self.day.month}月{self.day.day}日"
-        self.empty.caption.setText(desc + "还没有任务")
+        zh, en = {"daily": ("一天", "day"), "weekly": ("一周", "week"),
+                  "monthly": ("个月", "month")}[mode]
+        self.previous.describe(ui("上" + zh, "Previous " + en))
+        self.next.describe(ui("下" + zh, "Next " + en))
+        desc = ui.date(self.day)
+        self.entry.setPlaceholderText(ui("添加今日任务…", "Add a task…") if is_now else
+                                      ui(f"添加{self.day.day}日任务…", f"Add for {desc}…"))
+        self.empty.caption.setText(ui("今天还没有任务", "No tasks today") if is_now else
+                                   ui(desc + "还没有任务", "No tasks for " + desc))
 
     def render_list(self, reveal=None, reset=False):
         items = self.book.items if self.book is not None else []
-        self.tabs.select(self.period.mode, items)
+        self.tabs.select(self.period.mode, items, self.ui)
         old_scroll = 0 if reset else self.scroll.verticalScrollBar().value()
         if self.rows_widget is not None:
             self.rows_widget.setParent(None)
@@ -310,7 +309,7 @@ class Note(QWidget):
         if not items:
             self.scroll.verticalScrollBar().setValue(0)
             if self.book is None:
-                self.empty.caption.setText(self.error_text)
+                self.empty.caption.setText(self.ui(*self.error_text))
             return
         widget = QWidget()
         widget.setObjectName("rows")
@@ -320,7 +319,7 @@ class Note(QWidget):
         rows.setSpacing(0)
         target = None
         for i, task in self.book.ordered():
-            row = Row(task)
+            row = Row(task, self.ui)
             row.installEventFilter(self)
             row.label.set_locked(self.position_locked)
             row.label.installEventFilter(self)
@@ -350,13 +349,16 @@ class Note(QWidget):
         try:
             self.book.save(items)
         except FileExistsError:
-            self.message("文件有变化，点击重新加载", reload=True)
+            self.message("文件有变化，点击重新加载", "File changed. Click to reload", reload=True)
             return False
-        except (OSError, ValueError) as exc:
-            self.message(str(exc) if isinstance(exc, ValueError) else "保存失败，请检查数据目录")
+        except ValueError as exc:
+            self.message(str(exc), "Use one line of text per task")
+            return False
+        except OSError:
+            self.message("保存失败，请检查数据目录", "Could not save. Check the data folder")
             return False
         self.clear_message()
-        self.calendar.show_period(self.period, self.today, self.day)
+        self.calendar.show_period(self.period, self.today, self.day, self.ui)
         self.render_list(reveal)
         return True
 
@@ -376,7 +378,7 @@ class Note(QWidget):
             return
         draft = self.editor_draft()
         if draft.changed or draft.recovered:
-            self.message("请先保存当前修改，或按 Esc 取消")
+            self.message("请先保存当前修改，或按 Esc 取消", "Save changes or press Esc to cancel")
             return
         if self.pending_add is None:
             self.pending_add = draft.value
@@ -418,18 +420,22 @@ class Note(QWidget):
                 self.stop_editing()
             elif self.edit_index is not None and self.edit_index > index:
                 self.edit_index -= 1
-            self.message("已删除    撤销", undo=(index, deleted))
+            self.message("已删除    撤销", "Task deleted    Undo", undo=(index, deleted))
 
-    def message(self, text, *, undo=None, reload=False):
+    def message(self, zh, en, *, undo=None, reload=False):
         self.undo_data, self.reload_on_click = undo, reload
-        self.toast.setText(text)
-        self.toast.adjustSize()
-        self.toast.move((self.width()-self.toast.width())//2,
-                        self.composer.y() - self.toast.height() - 8)
+        self.message_text = (zh, en)
+        self.update_message()
         self.toast.setCursor(Qt.PointingHandCursor)
         self.toast.show()
         self.toast.raise_()
         self.toast_timer.start()
+
+    def update_message(self):
+        self.toast.setText(self.ui(*self.message_text))
+        self.toast.adjustSize()
+        self.toast.move((self.width()-self.toast.width())//2,
+                        self.composer.y() - self.toast.height() - 8)
 
     def clear_message(self):
         self.undo_data = None
@@ -520,30 +526,39 @@ class Note(QWidget):
     def show_menu(self, pos=None):
         menu = QMenu(self)
         menu.setFont(font(14))
-        pin = menu.addAction("置于顶层")
+        ui = self.ui
+        pin = menu.addAction(ui("置于顶层", "Always on top"))
         pin.setCheckable(True)
         pin.setChecked(self.pinned)
-        lock = menu.addAction(position_icon(self.position_locked), "锁定位置")
+        lock = menu.addAction(position_icon(self.position_locked), ui("锁定位置", "Lock position"))
         lock.setCheckable(True)
         lock.setChecked(self.position_locked)
         lock.setIconVisibleInMenu(True)
-        hide = menu.addAction("隐藏便签" + ("\t" + self.shortcut if self.shortcut else ""))
-        opacity_menu = menu.addMenu("背景透明度")
+        hide = menu.addAction(ui("隐藏便签", "Hide note") + ("\t" + self.shortcut if self.shortcut else ""))
+        opacity_menu = menu.addMenu(ui("背景透明度", "Background transparency"))
         choices = {}
         for percent in (10, 25, 40, 55):
             action = opacity_menu.addAction(f"{percent}%")
             action.setCheckable(True)
             action.setChecked(self.transparency == percent)
             choices[action] = percent
+        language_menu = menu.addMenu(ui("语言 / Language", "Language / 语言"))
+        languages = {}
+        for value, label in (("system", ui("跟随系统", "System default")),
+                             ("zh", "简体中文"), ("en", "English")):
+            action = language_menu.addAction(label)
+            action.setCheckable(True)
+            action.setChecked(self.ui.preference == value)
+            languages[action] = value
         menu.addSeparator()
-        preview = menu.addAction("预览桌面提醒")
-        startup = menu.addAction("登录时自动启动")
+        preview = menu.addAction(ui("预览桌面提醒", "Preview desktop reminder"))
+        startup = menu.addAction(ui("登录时自动启动", "Start at login"))
         startup.setCheckable(True)
         startup.setChecked(AUTOSTART.exists())
-        folder = menu.addAction("打开数据目录")
-        reload_action = menu.addAction("重新加载清单")
+        folder = menu.addAction(ui("打开数据目录", "Open data folder"))
+        reload_action = menu.addAction(ui("重新加载清单", "Reload tasks"))
         menu.addSeparator()
-        quit_action = menu.addAction("退出便签")
+        quit_action = menu.addAction(ui("退出便签", "Quit"))
         if pos is None:
             pos = self.more.mapToGlobal(self.more.rect().bottomRight()) - QPoint(menu.sizeHint().width(), 0)
         selected = menu.exec_(pos)
@@ -560,13 +575,18 @@ class Note(QWidget):
             self.transparency = choices[selected]
             self.update()
             self.save_preferences()
+        elif selected in languages:
+            self.set_language(languages[selected])
         elif selected == preview:
             from gi.repository import GLib
             from reminders import popup
             try:
-                popup("桌面提醒测试", "任务到点时会在这里提醒你，10 分钟后仍未完成会再提醒一次。")
+                popup(ui("桌面提醒测试", "Reminder preview"),
+                      ui("任务到点时会在这里提醒你，10 分钟后仍未完成会再提醒一次。",
+                         "You’ll get a reminder here when a task is due and again after 10 minutes if it’s still open."),
+                      app_name=ui.app_name)
             except GLib.Error:
-                self.message("无法连接桌面通知服务")
+                self.message("无法连接桌面通知服务", "Desktop notifications unavailable")
         elif selected == startup:
             try:
                 if startup.isChecked():
@@ -576,9 +596,9 @@ class Note(QWidget):
                 elif AUTOSTART.is_symlink() and AUTOSTART.resolve() == DESKTOP_FILE:
                     AUTOSTART.unlink()
                 else:
-                    self.message("请在系统启动应用中管理")
+                    self.message("请在系统启动应用中管理", "Use your system’s startup settings")
             except OSError:
-                self.message("无法更改自动启动设置")
+                self.message("无法更改自动启动设置", "Could not change startup settings")
         elif selected == folder:
             QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.data)))
         elif selected == reload_action:
@@ -586,6 +606,26 @@ class Note(QWidget):
         elif selected == quit_action:
             self.close()
         menu.deleteLater()
+
+    def set_language(self, preference):
+        # Redraw the existing book, never reopen files or reset an active edit.
+        self.ui = Language(preference)
+        self.setWindowTitle(self.ui.app_name)
+        QApplication.instance().setApplicationDisplayName(self.ui.app_name)
+        self.more.describe(self.ui("更多选项", "More options"))
+        self.update_pin_label()
+        self.composer.set_language(self.ui)
+        self.composer.set_editing(self.edit_index is not None,
+                                  recovered=self.edit_index is None and self.pending_add is not None)
+        self.update_header()
+        self.render_list()
+        if self.toast_timer.isActive():
+            self.update_message()
+        self.save_preferences()
+
+    def update_pin_label(self):
+        self.position_pin.describe(self.ui("解除位置锁定", "Unlock position") if self.position_locked
+                                   else self.ui("锁定位置", "Lock position"))
 
     def update_lock_controls(self):
         locked = self.position_locked
@@ -598,7 +638,7 @@ class Note(QWidget):
         self.calendar.setVisible(self.period.mode != "daily")
         self.position_pin.setChecked(locked)
         self.position_pin.icon = "pinned" if locked else "pin"
-        self.position_pin.describe("解除位置锁定" if locked else "锁定位置")
+        self.update_pin_label()
         self.position_pin.update()
         self.setCursor(Qt.ArrowCursor if locked else Qt.OpenHandCursor)
         for label in self.scroll.findChildren(TaskText):
@@ -626,7 +666,7 @@ class Note(QWidget):
                 self.move(self.lock_origin)
 
     def save_preferences(self):
-        prefs = dict(mode=self.period.mode, x=self.anchor.x(), y=self.anchor.y(),
+        prefs = dict(language=self.ui.preference, mode=self.period.mode, x=self.anchor.x(), y=self.anchor.y(),
                      pinned=self.pinned, position_locked=self.position_locked,
                      heights=self.heights, transparency=self.transparency)
         if self.position_locked:
@@ -634,7 +674,7 @@ class Note(QWidget):
         try:
             atomic_write(self.settings_file, (json.dumps(prefs, indent=2) + "\n").encode())
         except OSError:
-            self.message("无法保存便签位置")
+            self.message("无法保存便签设置", "Could not save settings")
 
     def restore_position(self, prefs):
         screen = QApplication.primaryScreen()
@@ -822,7 +862,6 @@ class Launcher(QObject):
 def main():
     app = QApplication(sys.argv)
     app.setApplicationName(APP_NAME)
-    app.setApplicationDisplayName(APP_NAME)
     app.setWindowIcon(QIcon(str(ROOT / "icon.svg")))
     app.setDesktopFileName("glasstodo")
     app.setStyleSheet(STYLE)
@@ -835,12 +874,14 @@ def main():
     skipped = []
     merge_legacy(DATA, on_error=skipped.append)
     window = Note()
+    app.setApplicationDisplayName(window.ui.app_name)
     launcher = Launcher(window)
     if bus.isConnected():
         bus.registerObject("/Note", service, launcher, QDBusConnection.ExportAllSlots)
     window.show()
     if skipped:
-        window.message(f"{len(skipped)} 份旧清单未导入，原文件已保留")
+        window.message(f"{len(skipped)} 份旧清单未导入，原文件已保留",
+                       f"Skipped {len(skipped)} old lists. Originals kept")
     if app.platformName() == "xcb":
         from desktop import bind_shortcut, watch_desktop
         watch_desktop(window)
