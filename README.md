@@ -6,11 +6,11 @@
 
 <p align="center">
   <strong>贴在 GNOME 桌面上的透明待办清单</strong><br>
-  A local-first Linux desktop todo list with a calendar, reminders and Markdown storage.
+  An offline Linux desktop todo list with a calendar, reminders and local Markdown files.
 </p>
 
 <p align="center">
-  <strong>简体中文</strong> · <a href="README.en.md">English</a> · <a href="#快速开始">快速开始</a> · <a href="#到点提醒">到点提醒</a> · <a href="#本地数据与隐私">数据与备份</a>
+  <strong>简体中文</strong> · <a href="README.en.md">English</a> · <a href="#快速开始">快速开始</a> · <a href="#桌面操作">桌面操作</a> · <a href="#到点提醒">到点提醒</a> · <a href="#本地数据与隐私">数据与备份</a>
 </p>
 
 <p align="center">
@@ -19,11 +19,12 @@
   <img src="docs/monthly.png" width="31%" align="top" alt="本月日历，圆点标记有任务的日期">
 </p>
 
-**在月历上安排下周三的事，到周三就能在「今日」里勾掉。** 今日、本周、本月共用每天的清单。任务按日期写入本地 Markdown 文件，无需账号，离线也能使用。
+**在月历上安排下周三的事，到周三就能在「今日」里勾掉。** 玻璃代办把待办事项贴在 Linux 桌面上。「今日」清单、本周日历和本月日历共用同一份任务，改一次，三个视图同时更新。
 
-- **随手记**　按 `Ctrl + Alt + G` 唤出便签，输入任务后按回车，再按一次快捷键隐藏。
-- **看轻重缓急**　单项可置顶，红、黄、绿区分优先级，完成的任务自动排到最后。
+- **固定桌面便签**　拖到顺手的位置，点标题栏图钉锁定大小和位置。用 `Ctrl + Alt + G` 显示或隐藏，背景透明度可调。
+- **安排优先级**　红、黄、绿分别代表高、中、低。重要任务可单独置顶，完成后自动排到最后。
 - **按时提醒**　启用桌面提醒后，任务到整点时弹窗，10 分钟后仍未完成再提醒一次。
+- **离线使用**　无需账号。每天的清单都是一个本地 [Markdown 文件](#本地数据与隐私)，可以直接用文本编辑器打开。
 
 ## 快速开始
 
@@ -48,7 +49,7 @@ cd GlassTodo-Linux
 
 如果用 **Code → Download ZIP** 下载，请解压并进入项目目录，先执行 `chmod +x run.sh install.py`，再运行 `./run.sh`。
 
-在底部输入第一条任务，按 **Enter** 保存。切到「本月」，点选同一天就能看到刚才的任务。再次启动会唤回已有窗口。
+**试一下三个视图如何同步**　在「今日」底部输入「给绿植浇水」，按 **Enter** 保存。切到「本周」，勾选这条任务，再切到「本月」查看同一天。它会留在清单底部，显示为已完成。再次运行 `./run.sh` 会唤回已有窗口。
 
 ### 3. 添加应用菜单和桌面提醒（可选）
 
@@ -58,7 +59,7 @@ cd GlassTodo-Linux
 ./install.py --reminders
 ```
 
-只需要菜单入口时，运行 `./install.py`。安装后可在应用菜单搜索「玻璃代办」。启动项和用户级 systemd 定时器会引用当前目录，请保留项目文件并避免移动目录。
+只需要菜单入口时，运行 `./install.py`。如果在应用菜单里搜「玻璃待办」找不到，请输入正式名称「玻璃代办」或关键词 `todo`。启动项和用户级 systemd 定时器会引用当前目录，请保留项目文件并避免移动目录。
 
 ## 每天怎么用
 

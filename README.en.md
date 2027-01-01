@@ -5,12 +5,12 @@
 <h1 align="center">GlassTodo for Linux</h1>
 
 <p align="center">
-  <strong>A translucent todo list for the GNOME desktop</strong><br>
-  Plan your week on a calendar and keep each day’s tasks in a local Markdown file.
+  <strong>An offline Linux desktop todo list for GNOME</strong><br>
+  Plan your week on a calendar and keep today’s tasks in a transparent desktop widget.
 </p>
 
 <p align="center">
-  <a href="README.md">简体中文</a> · <strong>English</strong> · <a href="#quick-start">Quick start</a> · <a href="#desktop-reminders">Reminders</a> · <a href="#your-data">Your data</a>
+  <a href="README.md">简体中文</a> · <strong>English</strong> · <a href="#quick-start">Quick start</a> · <a href="#using-glasstodo">Controls</a> · <a href="#desktop-reminders">Reminders</a> · <a href="#your-data">Your data</a>
 </p>
 
 <p align="center">
@@ -19,7 +19,12 @@
   <img src="docs/monthly.png" width="31%" align="top" alt="Month view with dots under dates that have tasks">
 </p>
 
-Choose next Wednesday in the month view and add a task. When Wednesday comes, the same task appears in Today. All three views use one list per date. GlassTodo works offline without an account.
+**Add a task to next Wednesday on the calendar. When Wednesday comes, check it off in Today.** GlassTodo works like a sticky note on your desktop, with a separate Markdown checklist for each day. The day, week and month views all show the same tasks for the selected date.
+
+- **Keep the list handy.** Drag it into place, lock its size and position with the title-bar pin, and toggle it with `Ctrl + Alt + G`. You can adjust the background transparency.
+- **Decide what comes first.** Red, yellow and green mark high, medium and low priorities. Pin an individual task to the top. Completed items move to the bottom.
+- **Get desktop reminders.** Enable notifications for tasks scheduled on the hour. A second reminder arrives ten minutes later if the task is still open.
+- **Work offline.** Each day’s tasks live in a [local Markdown file](#your-data) you can open in a text editor. No account is required.
 
 **The app’s interface is in Simplified Chinese.** The guide below pairs the labels you’ll see with their English meanings.
 
@@ -46,7 +51,7 @@ cd GlassTodo-Linux
 
 If you downloaded a ZIP, extract it and run `chmod +x run.sh install.py` in the project directory before starting the app.
 
-Type a task in the bottom field and press **Enter**. Switch to **本月** (Month) and select the same date to see your task. Running the launcher again brings the existing window back.
+**Try all three views.** In **今日** (Today), type “Water the plants” in the bottom field and press **Enter**. Switch to **本周** (Week) and check it off. Open **本月** (Month) on the same date and you’ll see the completed task at the bottom. Running `./run.sh` again brings the existing window back.
 
 ### 3. Add a launcher and reminders (optional)
 
