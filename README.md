@@ -1,48 +1,64 @@
-<h1 align="center">玻璃代办 · GlassTodo</h1>
-
-<p align="center">一张贴在 Linux 桌面上的蓝灰色半透明便签。用日历选日期，用 Markdown 留下每天的清单。</p>
-
 <p align="center">
-  <img src="docs/daily.png" width="31%" align="top" alt="今日视图，按置顶和优先级排列任务">
-  <img src="docs/weekly.png" width="31%" align="top" alt="本周视图，点击日期切换当天的任务">
-  <img src="docs/monthly.png" width="31%" align="top" alt="本月视图，日期下方的小点表示当天有任务">
+  <img src="icon.svg" width="76" alt="">
 </p>
 
-**今日、本周、本月共用同一天的任务。** 在月历上给下周三安排一件事，到那天打开「今日」就能看到。勾选后，三个视图都会显示已完成。任务只保存在本机，使用时无需联网。
+<h1 align="center">玻璃代办 · GlassTodo for Linux</h1>
+
+<p align="center">
+  <strong>贴在 GNOME 桌面上的透明待办清单</strong><br>
+  A local-first Linux desktop todo list with a calendar, reminders and Markdown storage.
+</p>
+
+<p align="center">
+  <strong>简体中文</strong> · <a href="README.en.md">English</a> · <a href="#快速开始">快速开始</a> · <a href="#到点提醒">到点提醒</a> · <a href="#本地数据与隐私">数据与备份</a>
+</p>
+
+<p align="center">
+  <img src="docs/daily.png" width="31%" align="top" alt="今日清单，置顶任务在最前，已完成任务在底部">
+  <img src="docs/weekly.png" width="31%" align="top" alt="本周日历，选中周三查看当天的五项任务">
+  <img src="docs/monthly.png" width="31%" align="top" alt="本月日历，圆点标记有任务的日期">
+</p>
+
+**在月历上安排下周三的事，到周三就能在「今日」里勾掉。** 今日、本周、本月共用每天的清单。任务按日期写入本地 Markdown 文件，无需账号，离线也能使用。
+
+- **随手记**　按 `Ctrl + Alt + G` 唤出便签，输入任务后按回车，再按一次快捷键隐藏。
+- **看轻重缓急**　单项可置顶，红、黄、绿区分优先级，完成的任务自动排到最后。
+- **按时提醒**　启用桌面提醒后，任务到整点时弹窗，10 分钟后仍未完成再提醒一次。
 
 ## 快速开始
 
-已在 **Ubuntu 24.04、GNOME、X11** 上验证。使用系统 Python 3.10 或更高版本。运行 `echo "$XDG_SESSION_TYPE"` 可查看会话类型。Wayland 下的桌面层和全局快捷键尚未验证，建议在登录界面选择「Ubuntu on Xorg」。
+玻璃代办使用 Python 和 PyQt5，界面为简体中文。已在 **Ubuntu 24.04 + GNOME + X11** 上验证，使用系统 Python 3.10 或更高版本。运行 `echo "$XDG_SESSION_TYPE"` 查看会话类型。Wayland 下的桌面层和全局快捷键尚未验证。
 
 ### 1. 安装依赖
 
 ```bash
 sudo apt update
-sudo apt install python3 python3-pyqt5 python3-pyqt5.qtsvg python3-pil \
+sudo apt install git python3 python3-pyqt5 python3-pyqt5.qtsvg python3-pil \
   python3-gi gir1.2-gtk-3.0 gir1.2-wnck-3.0 libkeybinder-3.0-0 \
   gsettings-desktop-schemas fonts-noto-cjk
 ```
 
 ### 2. 启动便签
 
-从本页的 **Code** 菜单复制仓库地址并克隆，或下载 ZIP 后解压。进入项目根目录，执行以下命令。
-
 ```bash
-chmod +x run.sh install.py
+git clone https://github.com/qyhq666/GlassTodo-Linux.git
+cd GlassTodo-Linux
 ./run.sh
 ```
 
-启动后，在底部输入第一条任务，按 **Enter** 保存。再次启动会唤回已有窗口。
+如果用 **Code → Download ZIP** 下载，请解压并进入项目目录，先执行 `chmod +x run.sh install.py`，再运行 `./run.sh`。
 
-### 3. 添加应用菜单和桌面提醒
+在底部输入第一条任务，按 **Enter** 保存。切到「本月」，点选同一天就能看到刚才的任务。再次启动会唤回已有窗口。
 
-在项目目录另开一个终端，以当前桌面用户运行。**这一步不要使用 sudo。**
+### 3. 添加应用菜单和桌面提醒（可选）
+
+在项目目录另开一个终端，以当前桌面用户执行以下命令。**这一步不要使用 sudo。**
 
 ```bash
 ./install.py --reminders
 ```
 
-现在可以从系统应用菜单搜索「玻璃代办」。只需要菜单入口时，运行 `./install.py` 即可。安装脚本会根据当前项目位置生成启动项，提醒功能使用用户级 systemd 定时器。安装后请保留项目目录。
+只需要菜单入口时，运行 `./install.py`。安装后可在应用菜单搜索「玻璃代办」。启动项和用户级 systemd 定时器会引用当前目录，请保留项目文件并避免移动目录。
 
 ## 每天怎么用
 
@@ -100,6 +116,22 @@ systemctl --user enable --now glasstodo-reminder.timer
 - **备份**　复制整个 `data/` 目录，包含清单、设置、提醒记录和旧版备份。恢复前先关闭便签并备份当前数据。
 - **隐私**　任务以明文存储。Git 默认忽略整个 `data/` 目录和本机生成的启动文件。提交问题时，请隐去任务内容、用户名和本机路径。
 - **壁纸**　程序在本机读取 GNOME 壁纸，用于绘制玻璃效果。读取不到图片时使用半透明背景。
+
+## 更新与排查
+
+通过 Git 克隆的用户可在原目录更新。先保存草稿、退出便签并将 `data/` 备份到项目目录之外，然后执行以下命令。
+
+```bash
+git pull --ff-only
+./run.sh
+```
+
+| 遇到的问题 | 先检查这里 |
+| --- | --- |
+| 找不到便签 | 再次运行 `./run.sh` 唤回窗口，右键标题栏确认实际快捷键。 |
+| 无法拖动或调整高度 | 查看标题栏图钉是否为实心。点一下解锁，然后拖动上、下边框。 |
+| 没有收到提醒 | 先试「预览桌面提醒」，再按[到点提醒](#到点提醒)中的命令确认定时器已启用。 |
+| 手动改了清单却没看到更新 | 在「···」选择「重新加载清单」，检查文件是否为 UTF-8 编码及每行的复选框格式。 |
 
 ## 开发与测试
 
